@@ -7,11 +7,7 @@
  * required (only Node.js built-in `fs` and `path`).
  *
  * Usage:
- *   node scripts/generate_proto.js            # from tools/nodejs_bind/
- *   node tools/nodejs_bind/scripts/generate_proto.js   # from repo root
- *
- * Or simply:
- *   make proto
+ *   node scripts/generate_proto.js /path/to/neug/proto/error.proto [--check]
  */
 
 'use strict';
@@ -19,11 +15,14 @@
 const fs = require('fs');
 const path = require('path');
 
-// Resolve paths relative to this script's location (tools/nodejs_bind/scripts/)
-const BIND_DIR = path.resolve(__dirname, '..');
-const REPO_ROOT = path.resolve(BIND_DIR, '..', '..');
-const PROTO_FILE = path.join(REPO_ROOT, 'proto', 'error.proto');
-const OUTPUT_FILE = path.join(BIND_DIR, 'lib', 'proto', 'error_pb.js');
+const [protoPath, mode] = process.argv.slice(2);
+if (!protoPath || (mode && mode !== '--check')) {
+  console.error('Usage: node scripts/generate_proto.js /path/to/neug/proto/error.proto [--check]');
+  process.exit(1);
+}
+const PROTO_FILE = path.resolve(protoPath);
+const PROTO_SOURCE = 'proto/error.proto';
+const OUTPUT_FILE = path.resolve(__dirname, '../lib/proto/error_pb.js');
 
 // ── 1. Read and parse proto/error.proto ────────────────────────────────────
 
@@ -62,23 +61,23 @@ const maxLen = Math.max(...entries.map(e => e.name.length));
 
 const lines = [
   '/**',
-  ` * Generated from \`${path.relative(REPO_ROOT, PROTO_FILE)}\` — DO NOT EDIT MANUALLY.`,
+  ` * Generated from \`${PROTO_SOURCE}\` — DO NOT EDIT MANUALLY.`,
   ' *',
   ' * This file is checked into the repository so end users never need to run',
   ' * protoc or install any extra tooling.',
   ' *',
   ' * ── Regeneration (developer only) ────────────────────────────────────────',
   ' *',
-  ' *   make proto          # from tools/nodejs_bind/',
+  ' *   make proto',
   ' *   # or equivalently:',
-  ' *   node scripts/generate_proto.js',
+  ' *   node scripts/generate_proto.js /path/to/neug/proto/error.proto',
   ' *',
   ' * ──────────────────────────────────────────────────────────────────────────',
   ' */',
   '',
   "'use strict';",
   '',
-  `// ${enumName} enum — parsed from ${path.relative(REPO_ROOT, PROTO_FILE)}.`,
+  `// ${enumName} enum — parsed from ${PROTO_SOURCE}.`,
   '// Forward lookup:  Code.ERR_INVALID_ARGUMENT === 1009',
   '// Reverse lookup:  Code[1009] === "ERR_INVALID_ARGUMENT"  (via prototype chain)',
   `const ${enumName} = Object.create(`,
@@ -105,8 +104,17 @@ lines.push('');
 
 const output = lines.join('\n');
 
+if (mode === '--check') {
+  const checkedIn = fs.readFileSync(OUTPUT_FILE, 'utf8').replace(/\r\n/g, '\n');
+  if (checkedIn !== output) {
+    console.error('lib/proto/error_pb.js is out of sync with NeuG proto/error.proto. Run make proto.');
+    process.exitCode = 1;
+  }
+  return;
+}
+
 // Ensure output directory exists
 fs.mkdirSync(path.dirname(OUTPUT_FILE), { recursive: true });
 fs.writeFileSync(OUTPUT_FILE, output, 'utf8');
 
-console.log(`Generated: ${path.relative(REPO_ROOT, OUTPUT_FILE)} (${entries.length} codes)`);
+console.log(`Generated: ${path.relative(path.resolve(__dirname, ".."), OUTPUT_FILE)} (${entries.length} codes)`);

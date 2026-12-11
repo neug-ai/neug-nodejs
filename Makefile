@@ -1,7 +1,8 @@
 SHELL := /bin/bash
 
-REPO_ROOT  := $(abspath $(CURDIR)/../..)
-ROOT_BUILD := $(REPO_ROOT)/build
+NESTED_CORE := $(abspath $(CURDIR)/../..)
+NEUG_CORE_DIR ?= $(if $(wildcard $(NESTED_CORE)/NEUG_VERSION),$(NESTED_CORE),$(abspath $(CURDIR)/../neug))
+ROOT_BUILD := $(NEUG_CORE_DIR)/build
 
 BUILD_TYPE         ?= Release
 NEUG_NATIVE_ARCH   ?= OFF
@@ -58,14 +59,15 @@ PLATFORM_DIR := build/$(BUILD_TYPE)/$(PREBUILD_PLATFORM)
 
 # One command does everything: install deps, configure cmake (if needed), build, stage.
 dev:  ## Build neug_node_bind (auto-bootstrap if needed)
-	npm install
-	cmake -S $(REPO_ROOT) -B $(ROOT_BUILD) -DBUILD_NODEJS=ON -DBUILD_PYTHON=OFF \
+	npm ci
+	cmake -S "$(NEUG_CORE_DIR)" -B "$(ROOT_BUILD)" -DBUILD_NODEJS=ON -DBUILD_PYTHON=OFF \
+	    -DNEUG_NODEJS_SOURCE_DIR="$(CURDIR)" \
 	    -DCMAKE_BUILD_TYPE=$(BUILD_TYPE) \
 	    -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
 	    -DNEUG_NATIVE_ARCH=$(NEUG_NATIVE_ARCH) \
 	    $(if $(BUILD_EXTENSIONS),-DBUILD_EXTENSIONS="$(BUILD_EXTENSIONS)") \
 	    $(EXTRA_CMAKE_FLAGS)
-	cmake --build $(ROOT_BUILD) --target neug_node_bind bulk_loader $(EXTENSION_TARGETS) -j$(JOBS)
+	cmake --build "$(ROOT_BUILD)" --target neug_node_bind bulk_loader $(EXTENSION_TARGETS) -j$(JOBS)
 	@$(MAKE) stage
 
 build: dev  ## Alias for dev
@@ -75,7 +77,7 @@ stage:
 	@rm -rf "$(PLATFORM_DIR)"
 	@mkdir -p $(PLATFORM_DIR)
 	@cp "$(ROOT_BUILD)/tools/nodejs_bind/neug_node_bind.node" "$(PLATFORM_DIR)/"
-	@cp $(ROOT_BUILD)/src/$(NEUG_SHARED_LIB) $(PLATFORM_DIR)/
+	@cp "$(ROOT_BUILD)/src/$(NEUG_SHARED_LIB)" $(PLATFORM_DIR)/
 	@set -e; \
 	extensions=$$(sed -n 's/^BUILD_EXTENSIONS:STRING=//p' "$(ROOT_BUILD)/CMakeCache.txt"); \
 	for extension in $${extensions//;/ }; do \
@@ -116,7 +118,7 @@ else
 endif
 
 proto:  ## Regenerate lib/proto/error_pb.js from proto/error.proto
-	node scripts/generate_proto.js
+	node scripts/generate_proto.js "$(NEUG_CORE_DIR)/proto/error.proto"
 
 pack:  ## Create per-platform npm tarball
 	@$(MAKE) dev NEUG_NATIVE_ARCH=OFF EXTRA_CMAKE_FLAGS="$(EXTRA_CMAKE_FLAGS) $(PACK_CMAKE_FLAGS)"

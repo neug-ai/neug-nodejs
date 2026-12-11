@@ -1,4 +1,10 @@
-# The Node.js binding API for NeuG
+# NeuG for Node.js
+
+Install the prebuilt package for Node.js 20 or newer.
+
+```sh
+npm install @neug-ai/neug
+```
 
 ## Prerequisites
 
@@ -47,78 +53,60 @@ npm -v
 
 ## Building
 
-### Build
-
-```bash
-cd tools/nodejs_bind
-make build
-```
-
-This will:
-1. Install Node.js dependencies (`npm install`)
-2. Build the native addon via the main NeuG CMake project (`-DBUILD_NODEJS=ON`)
-   and link it to the C ABI exported by `libneug`
-3. Copy the resulting `neug_node_bind.node` to `build/Release/`
-
 ### Build against an installed C SDK
 
-For example, from `tools/nodejs_bind` on Apple Silicon:
+Download the matching [NeuG C SDK](https://github.com/alibaba/neug/releases)
+or use an SDK from a compatible NeuG core build. On macOS ARM64, run
+these commands from this checkout.
 
-```bash
+```sh
 npm ci
 cmake -S . -B build/sdk -DNEUG_C_SDK_DIR=/path/to/sdk -DCMAKE_BUILD_TYPE=Release
 cmake --build build/sdk --config Release --parallel 2
 cmake --install build/sdk --config Release --prefix "$PWD/build/Release/osx_arm64"
+node example.js
 ```
 
-Use the SDK built from the same NeuG source revision as the addon. The SDK
-prefix contains `include/neug/c/neug.h` and the link library under `lib/`.
-On Windows pass `-DNODE_IMPORT_LIB=/path/to/node.lib` and use an SDK with
-`bin/neug.dll`. Install under the matching platform directory, such as
-`linux_x86_64` or `windows_arm64`.
+The SDK contains `include/neug/c/neug.h` and the link library under `lib/`.
+Use the platform directory for your target, such as `linux_x86_64` or
+`windows_arm64`. On Windows, also pass `-DNODE_IMPORT_LIB=/path/to/node.lib`
+and use an SDK with `bin/neug.dll`.
 
-The npm release builds use the full NeuG core so that extension installation
-and loading continue to work as before. A compatible Lite SDK can also build
-the addon for applications that only need the capabilities of the Lite core.
+### Build with NeuG core
 
-### Pack
+To develop across the C API or test extensions, check out
+[alibaba/neug](https://github.com/alibaba/neug) and initialize its submodules.
+Share its existing build directory with the Node.js addon.
 
-```bash
-make pack
+```sh
+make dev NEUG_CORE_DIR=/path/to/neug
+make pack NEUG_CORE_DIR=/path/to/neug
 ```
 
-Create a self-contained, distributable npm package tarball (`.tgz`). This will:
+`make dev` installs npm dependencies, builds in the core build directory, and
+stages the addon and shared libraries under `build/Release/<platform>/`.
+`make pack` builds the full core, bundles the shared libraries, and writes the
+platform tarball to the current directory. Package builds use
+`NEUG_PACKAGE_BUILD=ON` and `NEUG_NATIVE_ARCH=OFF`.
 
-1. Build the native addon (same as `make build`)
-2. Copy NeuG's first-party binaries into `build/Release/<platform>/`:
-   - `neug_node_bind.node` — the native addon
-   - `libneug.so` / `libneug.dylib` — core shared library
-3. Collect the third-party libraries actually selected at link time:
-   - macOS uses `delocate-path` to copy them into `neug/.dylibs/` and rewrite their
-     install names.
-   - Linux uses `ldd` to resolve the dependency closure, copies non-system
-     libraries into `neug.libs/`, matching the wheel dependency directory, and
-     uses `patchelf` to set package-relative `$ORIGIN` RPATHs.
-4. Print the bundled native dependencies for inspection.
-5. Run `npm pack` to produce `neug-<version>.tgz`
+`make clean` removes the Node.js build artifacts.
 
-Npm package builds always force `NEUG_PACKAGE_BUILD=ON` and
-`NEUG_NATIVE_ARCH=OFF`.
-For local source builds, use `NEUG_NATIVE_ARCH=ON make dev`.
+### CI and releases
 
-The resulting tarball can be installed without a C++ build environment:
+Pull requests check JavaScript and npm metadata. When the matching Lite C
+SDK is available, run **Node.js SDK CI** from Actions to build the addon
+against that SDK and run the example. The `alibaba/neug` workflows build and
+test the addon against the full core for npm packages, including extensions.
 
-```bash
-npm install ./neug-0.4.0.tgz
-```
+For a new release, run `npm version X.Y.Z --no-git-tag-version` in this
+repository. This updates `package.json`, `package-lock.json`, and the npm
+entry point's platform dependencies. Use the version from `NEUG_VERSION` in
+core. Once the version PR is merged, pin its commit in
+`.github/nodejs-sdk-revision` in the core release PR. Releases are triggered
+by `alibaba/neug`.
 
- 
-### Clean
-
-```bash
-make clean
-```
-
+To regenerate the checked-in error codes from the core protobuf, run
+`make proto NEUG_CORE_DIR=/path/to/neug`.
 
 ## Electron smoke test
 
@@ -127,8 +115,8 @@ running host executable. For an Electron-targeted build, set CMake's
 `NODE_IMPORT_LIB` to Electron's `node.lib` as described in the
 [Electron native module guidance](https://www.electronjs.org/docs/latest/tutorial/using-native-node-modules#a-note-about-win_delay_load_hook).
 
-Run the standalone smoke test from `tools/nodejs_bind` after building the
-binding or installing a packaged build. Install Electron separately, then pass
+Run the standalone smoke test from this checkout after building the binding
+or installing a packaged build. Install Electron separately, then pass
 its executable path (on Windows, `electron.exe`):
 
 ```powershell
@@ -167,7 +155,7 @@ node example.js
 
 
 ```js
-const { Database } = require('neug');
+const { Database } = require('@neug-ai/neug');
 
 // Open an in-memory database
 const db = new Database({ databasePath: '', mode: 'w' });
@@ -207,7 +195,7 @@ Worker threads in the same process. Each Worker creates its own connection.
 ```js
 // main.cjs
 const { Worker } = require('node:worker_threads');
-const { Database } = require('neug');
+const { Database } = require('@neug-ai/neug');
 
 const db = new Database({ databasePath: '', mode: 'r' });
 const worker = new Worker(require.resolve('./worker.cjs'), {
@@ -220,7 +208,7 @@ worker.on('exit', () => db.close());
 ```js
 // worker.cjs
 const { parentPort, workerData } = require('node:worker_threads');
-const { Database } = require('neug');
+const { Database } = require('@neug-ai/neug');
 
 const db = Database.attach(workerData.handle);
 const conn = db.connect();

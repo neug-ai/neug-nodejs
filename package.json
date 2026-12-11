@@ -5,7 +5,8 @@
   "main": "lib/index.js",
   "exports": "./lib/index.js",
   "scripts": {
-    "test": "node tests/test-shim.js"
+    "test": "node tests/test-shim.js",
+    "version": "node scripts/check-version.js --sync-entry"
   },
   "keywords": [
     "graph",
@@ -21,7 +22,7 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/alibaba/neug.git"
+    "url": "git+https://github.com/neug-ai/neug-nodejs.git"
   },
   "engines": {
     "node": ">=20.0.0"
@@ -37,6 +38,7 @@
     "build/Release/",
     "src/",
     "CMakeLists.txt",
-    "README.md"
+    "README.md",
+    "NOTICE.txt"
   ]
 }

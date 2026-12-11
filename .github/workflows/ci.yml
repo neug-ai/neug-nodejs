@@ -1,0 +1,60 @@
+name: Node.js SDK CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check JavaScript and npm metadata
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: node scripts/check-version.js
+      - run: git ls-files -z '*.js' | xargs -0 -n 1 node --check
+      - run: npm pack ./assets --dry-run
+
+  test-published-sdk:
+    name: Test with the published Lite SDK
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - name: Download and verify the matching Lite C SDK
+        id: sdk
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          sdk="neug-c-api-$version-lite-linux-x86_64"
+          cd "$RUNNER_TEMP"
+          curl -fSLO --retry 3 "https://github.com/alibaba/neug/releases/download/v$version/$sdk.tar.gz"
+          curl -fSLO --retry 3 "https://github.com/alibaba/neug/releases/download/v$version/$sdk.tar.gz.sha256"
+          sha256sum --check "$sdk.tar.gz.sha256"
+          tar -xzf "$sdk.tar.gz"
+          echo "directory=$RUNNER_TEMP/$sdk" >> "$GITHUB_OUTPUT"
+      - name: Build and test the addon
+        env:
+          NEUG_SDK: ${{ steps.sdk.outputs.directory }}
+        run: |
+          cmake -S . -B build/sdk -DNEUG_C_SDK_DIR="$NEUG_SDK" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/sdk --config Release --parallel 2
+          cmake --install build/sdk --config Release --prefix "$PWD/build/Release/linux_x86_64"
+          node example.js

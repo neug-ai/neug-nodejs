@@ -9,7 +9,7 @@
  *
  * Prerequisites:
  *   - Build the native binding first:
- *       cd tools/nodejs_bind && make build
+ *       Build against a NeuG C SDK as described in README.md
  *   - Then run:
  *       node example.js
  */

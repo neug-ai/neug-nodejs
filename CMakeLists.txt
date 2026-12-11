@@ -1,6 +1,6 @@
 # NeuG Node.js Bindings - CMake Build Configuration
 #
-# Build with the root project (-DBUILD_NODEJS=ON) or independently against
+# Build with NeuG core (-DBUILD_NODEJS=ON) or independently against
 # an installed C SDK (-DNEUG_C_SDK_DIR=/path/to/sdk).
 cmake_minimum_required(VERSION 3.16)
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
