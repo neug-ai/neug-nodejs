@@ -144,6 +144,13 @@ jobs:
           path: dist/*.tgz
           if-no-files-found: error
 
+      - name: Restore Linux workspace ownership
+        if: always() && runner.os == 'Linux'
+        run: |
+          if [[ "$(id -u)" == 0 ]]; then
+            chown -R neug:neug "$GITHUB_WORKSPACE"
+          fi
+
   test-installed:
     name: Test installed package (${{ matrix.target.platform }}, Node ${{ matrix.node }})
     needs: package
