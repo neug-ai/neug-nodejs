@@ -66,7 +66,7 @@ function test(name, optsOrFn, maybeFn) {
   }
 }
 
-function prepareModernGraphDataset(Database, dbDir = '/tmp/modern_graph') {
+function prepareModernGraphDataset(Database, dbDir = process.env.NEUG_TEST_GRAPH_DIR || '/tmp/modern_graph') {
   const dataDir = process.env.FLEX_DATA_DIR;
   if (!dataDir) {
     throw new Error('FLEX_DATA_DIR is not set');
