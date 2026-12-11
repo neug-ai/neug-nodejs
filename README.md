@@ -103,12 +103,10 @@ The `alibaba/neug` workflows test the npm packages against the full core,
 including extensions. When the addon needs a newer C API, mirror the
 corresponding core CI artifact on `ci-sdk` and update `.github/ci-sdk.json`.
 
-For a new release, run `npm version X.Y.Z --no-git-tag-version` in this
-repository. This updates `package.json`, `package-lock.json`, and the npm
-entry point's platform dependencies. Use the version from `NEUG_VERSION` in
-core. Once the version PR is merged, pin its commit in
-`.github/nodejs-sdk-revision` in the core release PR. Releases are triggered
-by `alibaba/neug`.
+The core release workflow invokes [the Node.js release workflow](.github/workflows/release.yml)
+after it uploads the full C SDK and matching extensions. The workflow downloads the
+SDK for each platform, sets npm package versions from the core release tag, tests
+the installed packages, and publishes them to npm.
 
 To regenerate the checked-in error codes from the core protobuf, run
 `make proto NEUG_CORE_DIR=/path/to/neug`.

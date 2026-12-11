@@ -65,7 +65,7 @@ after(() => {
 // ---------------------------------------------------------------------------
 
 test('test_ap_read_concurrent', () => {
-  const dbDir = '/tmp/modern_graph';
+  const dbDir = process.env.NEUG_TEST_GRAPH_DIR || '/tmp/modern_graph';
   const db = new Database({ databasePath: dbDir, mode: 'r' });
   const conns = [];
   for (let i = 0; i < 4; i++) {
@@ -102,7 +102,7 @@ test('test_ap_write_concurrent', () => {
 // ---------------------------------------------------------------------------
 
 test('test_ap_read_write_concurrent', () => {
-  const dbDir = '/tmp/modern_graph';
+  const dbDir = process.env.NEUG_TEST_GRAPH_DIR || '/tmp/modern_graph';
   const db = new Database({ databasePath: dbDir, mode: 'w' });
   const conn = db.connect();
   assert.throws(
