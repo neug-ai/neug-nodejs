@@ -1,0 +1,44 @@
+{
+  "name": "neug",
+  "version": "0.4.0",
+  "description": "NeuG Graph Database Node.js bindings - high performance embedded graph database with Cypher query support",
+  "main": "lib/index.js",
+  "exports": "./lib/index.js",
+  "scripts": {
+    "test": "node tests/test-shim.js",
+    "version": "node scripts/check-version.js --sync-entry"
+  },
+  "keywords": [
+    "graph",
+    "database",
+    "embedded",
+    "cypher",
+    "neug",
+    "native",
+    "addon",
+    "napi"
+  ],
+  "author": "GraphScope Team",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/neug-ai/neug-nodejs.git"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "node-addon-api": "^7.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "lib/",
+    "build/Release/",
+    "src/",
+    "CMakeLists.txt",
+    "README.md",
+    "NOTICE.txt"
+  ]
+}
