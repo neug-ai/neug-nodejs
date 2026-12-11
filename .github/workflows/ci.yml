@@ -26,9 +26,8 @@ jobs:
       - run: git ls-files -z '*.js' | xargs -0 -n 1 node --check
       - run: npm pack ./assets --dry-run
 
-  test-published-sdk:
-    name: Test with the published Lite SDK
-    if: github.event_name == 'workflow_dispatch'
+  test-native:
+    name: Test native addon with the Lite SDK
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -39,22 +38,43 @@ jobs:
           node-version: '20'
           cache: npm
       - run: npm ci
-      - name: Download and verify the matching Lite C SDK
+      - name: Download and verify the pinned Lite C SDK
         id: sdk
         run: |
-          version=$(node -p 'require("./package.json").version')
+          pin=.github/ci-sdk.json
+          version=$(jq -er '.version' "$pin")
+          core=$(jq -er '.coreCommit' "$pin")
+          snapshot=$(jq -er '.snapshotCommit' "$pin")
+          checksum=$(jq -er '.sha256' "$pin")
           sdk="neug-c-api-$version-lite-linux-x86_64"
           cd "$RUNNER_TEMP"
-          curl -fSLO --retry 3 "https://github.com/alibaba/neug/releases/download/v$version/$sdk.tar.gz"
-          curl -fSLO --retry 3 "https://github.com/alibaba/neug/releases/download/v$version/$sdk.tar.gz.sha256"
-          sha256sum --check "$sdk.tar.gz.sha256"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://raw.githubusercontent.com/neug-ai/neug-nodejs/$snapshot/$sdk.tar.gz" \
+            --output "$sdk.tar.gz"
+          printf '%s  %s\n' "$checksum" "$sdk.tar.gz" | sha256sum --check -
           tar -xzf "$sdk.tar.gz"
+          jq -e --arg version "$version" --arg core "$core" \
+            '.version == $version and .source_commit == $core and
+             .platform == "linux-x86_64" and .variant == "lite" and .c_api_version == 1' \
+            "$sdk/manifest.json"
           echo "directory=$RUNNER_TEMP/$sdk" >> "$GITHUB_OUTPUT"
+          echo "core-commit=$core" >> "$GITHUB_OUTPUT"
+      - name: Check out core test fixtures
+        uses: actions/checkout@v4
+        with:
+          repository: alibaba/neug
+          ref: ${{ steps.sdk.outputs.core-commit }}
+          path: core-fixtures
+          sparse-checkout: example_dataset/modern_graph
+          persist-credentials: false
       - name: Build and test the addon
         env:
           NEUG_SDK: ${{ steps.sdk.outputs.directory }}
+          FLEX_DATA_DIR: ${{ github.workspace }}/core-fixtures/example_dataset/modern_graph
         run: |
           cmake -S . -B build/sdk -DNEUG_C_SDK_DIR="$NEUG_SDK" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/sdk --config Release --parallel 2
           cmake --install build/sdk --config Release --prefix "$PWD/build/Release/linux_x86_64"
           node example.js
+          node -e 'require("./tests/test-shim").prepareModernGraphDataset(require("./lib").Database)'
+          npm test

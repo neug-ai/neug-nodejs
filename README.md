@@ -55,9 +55,12 @@ npm -v
 
 ### Build against an installed C SDK
 
-Download the matching [NeuG C SDK](https://github.com/alibaba/neug/releases)
-or use an SDK from a compatible NeuG core build. On macOS ARM64, run
-these commands from this checkout.
+Use a [NeuG C SDK](https://github.com/alibaba/neug/releases) that includes
+`neug_db_open_with_config`. The published v0.4.0 Lite SDK predates this API.
+For Linux x86-64, use the [CI SDK snapshot](https://github.com/neug-ai/neug-nodejs/tree/ci-sdk)
+from a later NeuG core commit.
+For other platforms, use a compatible SDK from a NeuG core build. On macOS
+ARM64, run these commands from this checkout with that SDK.
 
 ```sh
 npm ci
@@ -93,10 +96,12 @@ platform tarball to the current directory. Package builds use
 
 ### CI and releases
 
-Pull requests check JavaScript and npm metadata. When the matching Lite C
-SDK is available, run **Node.js SDK CI** from Actions to build the addon
-against that SDK and run the example. The `alibaba/neug` workflows build and
-test the addon against the full core for npm packages, including extensions.
+Pull requests and pushes to `main` check JavaScript and npm metadata, build
+the Linux x86-64 addon against the [pinned prebuilt Lite SDK](.github/ci-sdk.json),
+and run the example and `npm test`. The same jobs can be run from Actions.
+The `alibaba/neug` workflows test the npm packages against the full core,
+including extensions. When the addon needs a newer C API, mirror the
+corresponding core CI artifact on `ci-sdk` and update `.github/ci-sdk.json`.
 
 For a new release, run `npm version X.Y.Z --no-git-tag-version` in this
 repository. This updates `package.json`, `package-lock.json`, and the npm
