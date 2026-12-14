@@ -106,7 +106,7 @@ corresponding core CI artifact on `ci-sdk` and update `.github/ci-sdk.json`.
 The core release workflow invokes [the Node.js release workflow](.github/workflows/release.yml)
 after it uploads the full C SDK and matching extensions. The workflow downloads the
 SDK for each platform, sets npm package versions from the core release tag, tests
-the installed packages, and publishes them to npm.
+the installed entry and platform packages, and publishes those same tarballs to npm.
 
 To regenerate the checked-in error codes from the core protobuf, run
 `make proto NEUG_CORE_DIR=/path/to/neug`.

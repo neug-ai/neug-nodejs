@@ -143,6 +143,7 @@ jobs:
           name: sdk-npm-${{ inputs.version }}-${{ matrix.platform }}
           path: dist/*.tgz
           if-no-files-found: error
+          overwrite: true
 
       - name: Restore Linux workspace ownership
         if: always() && runner.os == 'Linux'
@@ -151,9 +152,37 @@ jobs:
             chown -R neug:neug "$GITHUB_WORKSPACE"
           fi
 
+  package-entry:
+    name: Pack the npm entry package
+    if: github.repository == 'alibaba/neug' && github.event_name == 'release' && github.event.action == 'published'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Pack the entry tarball
+        env:
+          RELEASE_TAG: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          npm version "${RELEASE_TAG#v}" --no-git-tag-version --allow-same-version
+          node scripts/pack-release.js
+          npm pack ./dist/entry --pack-destination dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-npm-${{ inputs.version }}-entry
+          path: dist/*.tgz
+          if-no-files-found: error
+          overwrite: true
+
   test-installed:
     name: Test installed package (${{ matrix.target.platform }}, Node ${{ matrix.node }})
-    needs: package
+    needs: [package, package-entry]
     runs-on: ${{ matrix.target.runner }}
     strategy:
       fail-fast: false
@@ -161,6 +190,7 @@ jobs:
         target: ${{ fromJSON(inputs.matrix) }}
         node: ['20', '22', '24']
     env:
+      RELEASE_TAG: ${{ inputs.version }}
       PLATFORM: ${{ matrix.target.platform }}
       NEUG_TEST_EXTENSIONS: ${{ matrix.target.extensions }}
     steps:
@@ -171,17 +201,24 @@ jobs:
         with:
           name: sdk-npm-${{ inputs.version }}-${{ matrix.target.platform }}
           path: dist
-      - name: Install the package and download and load every extension
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdk-npm-${{ inputs.version }}-entry
+          path: dist
+      - name: Install the entry and platform tarballs and load every extension
         shell: bash
         run: |
           set -euo pipefail
           install_dir=$(mktemp -d)
-          tarball=("$PWD/dist/"*.tgz)
+          version="${RELEASE_TAG#v}"
+          entry="$PWD/dist/neug-ai-neug-$version.tgz"
+          platform_tarball="$PWD/dist/neug-ai-$PLATFORM-$version.tgz"
           cd "$install_dir"
-          npm install "${tarball[0]}" --no-audit --no-fund
+          npm install "$entry" "$platform_tarball" --no-audit --no-fund
           node <<'JS'
           const assert = require('node:assert/strict');
-          const { Database } = require(`@neug-ai/${process.env.PLATFORM}`);
+          const { Database } = require('@neug-ai/neug');
+          assert.equal(Database, require(`@neug-ai/${process.env.PLATFORM}`).Database);
           const db = new Database({ databasePath: '', mode: 'w' });
           const conn = db.connect();
           try {
@@ -218,15 +255,12 @@ jobs:
         with:
           pattern: sdk-npm-${{ inputs.version }}-*
           path: dist/packages
-      - name: Pack the npm entry package
+      - name: Validate the tested npm tarballs
         env:
           RELEASE_TAG: ${{ inputs.version }}
           MATRIX: ${{ inputs.matrix }}
         run: |
           set -euo pipefail
-          npm version "${RELEASE_TAG#v}" --no-git-tag-version --allow-same-version
-          node scripts/pack-release.js
-          npm pack ./dist/entry --pack-destination dist/packages
           version="${RELEASE_TAG#v}"
           optional=()
           mapfile -t platforms < <(jq -er '.[].platform' <<< "$MATRIX")
@@ -237,7 +271,8 @@ jobs:
             optional+=(--optional-dependency "@neug-ai/$platform")
           done
           python3 scripts/validate_npm_version.py \
-            "dist/packages/neug-ai-neug-$version.tgz" '@neug-ai/neug' "$version" "${optional[@]}"
+            "dist/packages/sdk-npm-$RELEASE_TAG-entry/neug-ai-neug-$version.tgz" \
+            '@neug-ai/neug' "$version" "${optional[@]}"
       - name: Publish the tested npm packages
         env:
           NODE_AUTH_TOKEN: ${{ secrets.registry_token }}
