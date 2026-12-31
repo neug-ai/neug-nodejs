@@ -91,11 +91,13 @@ stages the addon and shared libraries under `build/Release/<platform>/`.
 
 To refresh that directory after rebuilding the core and its extensions, run
 `make stage NEUG_CORE_DIR=/path/to/neug`. It reads the selected extensions
-from the CMake cache and the native extension suffix from the generated
-`build/include/neug/version.h`. For example, a core built for extension ABI 2
-requires `extension/fts/libfts-abi2.neug_extension`. Older cores still use
-untagged filenames. If a required file is missing, rebuild the extension
-against the same core. Renaming a library cannot change its ABI.
+from the CMake cache and the runtime layout from the generated
+`build/include/neug/version.h`. A versioned build of NeuG 1.2.3 uses
+`extension/v1.2.3/fts/libfts.neug_extension`. The staging script also
+supports older cores that specify a flat layout. It never searches other
+versions for a missing file. Reinstall extensions after upgrading NeuG.
+When switching development builds with the same version, rebuild the core
+and its extensions together.
 
 `make pack` builds the full core, bundles the shared libraries, and writes the
 platform tarball to the current directory. Package builds use

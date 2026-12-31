@@ -92,7 +92,7 @@ else
 	shopt -s nullglob; \
 	lib_dir="$(PLATFORM_DIR)/neug.libs"; \
 	mkdir -p "$$lib_dir"; \
-	for binary in "$(PLATFORM_DIR)/neug_node_bind.node" "$(PLATFORM_DIR)/libneug.so" "$(PLATFORM_DIR)"/extension/*/*.neug_extension; do \
+	for binary in "$(PLATFORM_DIR)/neug_node_bind.node" "$(PLATFORM_DIR)/libneug.so" "$(PLATFORM_DIR)"/extension/*/*.neug_extension "$(PLATFORM_DIR)"/extension/v*/*/*.neug_extension; do \
 		ldd "$$binary"; \
 	done | awk '$$2 == "=>" && $$3 ~ /^\// { print $$1 "|" $$3 }' | sort -u | \
 	while IFS='|' read -r soname source; do \
@@ -105,8 +105,10 @@ else
 	patchelf --set-rpath '$$ORIGIN:$$ORIGIN/neug.libs' "$(PLATFORM_DIR)/neug_node_bind.node"; \
 	patchelf --set-rpath '$$ORIGIN:$$ORIGIN/neug.libs' "$(PLATFORM_DIR)/libneug.so"; \
 	find "$$lib_dir" -type f -exec patchelf --set-rpath '$$ORIGIN' {} \;; \
-	find "$(PLATFORM_DIR)" -type f -name '*.neug_extension' \
-		-exec patchelf --set-rpath '$$ORIGIN/../..:$$ORIGIN/../../neug.libs:$$ORIGIN' {} \;; \
+	for binary in "$(PLATFORM_DIR)"/extension/*/*.neug_extension "$(PLATFORM_DIR)"/extension/v*/*/*.neug_extension; do \
+		root=$$(realpath --relative-to="$${binary%/*}" "$(PLATFORM_DIR)"); \
+		patchelf --set-rpath "\$$ORIGIN/$$root:\$$ORIGIN/$$root/neug.libs:\$$ORIGIN" "$$binary"; \
+	done; \
 	find "$(PLATFORM_DIR)" -type f \( -name '*.node' -o -name '*.so' -o -name '*.so.*' -o -name '*.neug_extension' \) \
 		-exec sh -c 'echo "$$1:"; patchelf --print-rpath "$$1"; ldd "$$1"' sh {} \;
 endif
