@@ -50,6 +50,13 @@ test(
     let conn;
     try {
       conn = db.connect();
+      const info = conn.execute('CALL DB_VERSION() RETURN engine_version');
+      let version;
+      try {
+        version = info.getNext()[0];
+      } finally {
+        info.close();
+      }
       for (const name of extensions) {
         // INSTALL downloads the OSS-prebuilt extension into the runtime
         // extension home. On Windows this requires the native side to observe
@@ -57,9 +64,9 @@ test(
         conn.execute(`INSTALL ${name}`).close();
 
         if (nativeExtHome) {
-          const dir = path.join(nativeExtHome, 'extension', name);
+          const dir = path.join(nativeExtHome, 'extension', `v${version}`, name);
           assert.ok(
-            fs.existsSync(dir),
+            fs.existsSync(path.join(dir, `lib${name}.neug_extension`)),
             `INSTALL ${name} did not land under the native extension home ` +
               `(${dir}); it likely fell back to /tmp -- see #1160 root cause (a).`
           );
