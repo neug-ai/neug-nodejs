@@ -12,7 +12,7 @@ PACK_CMAKE_FLAGS   := -DNEUG_PACKAGE_BUILD=ON
 EXTENSION_TARGETS  = $(addprefix neug_,$(addsuffix _extension,$(subst ;, ,$(BUILD_EXTENSIONS))))
 
 # Detect platform: {os}_{arch}
-#   OS:   Linux -> linux, Darwin -> osx
+#   OS:   Linux -> linux, Darwin -> osx, Git Bash/MSYS -> windows
 #   Arch: x86_64/amd64 -> x86_64, aarch64/arm64 -> arm64
 UNAME_S := $(shell uname -s)
 UNAME_M := $(shell uname -m)
@@ -22,6 +22,8 @@ ifeq ($(UNAME_S),Linux)
   OS_TAG := linux
 else ifeq ($(UNAME_S),Darwin)
   OS_TAG := osx
+else ifneq (,$(filter MINGW% MSYS% Windows_NT,$(UNAME_S)))
+  OS_TAG := windows
 else
   OS_TAG := $(UNAME_S)
 endif
@@ -46,6 +48,8 @@ JOBS   ?= $(NPROC)
 # Platform-specific shared library name
 ifeq ($(UNAME_S),Darwin)
   NEUG_SHARED_LIB := libneug.dylib
+else ifeq ($(OS_TAG),windows)
+  NEUG_SHARED_LIB := neug.dll
 else
   NEUG_SHARED_LIB := libneug.so
 endif
@@ -74,17 +78,7 @@ build: dev  ## Alias for dev
 
 # Stage the addon, core, and extensions already built in this build tree.
 stage:
-	@rm -rf "$(PLATFORM_DIR)"
-	@mkdir -p $(PLATFORM_DIR)
-	@cp "$(ROOT_BUILD)/tools/nodejs_bind/neug_node_bind.node" "$(PLATFORM_DIR)/"
-	@cp "$(ROOT_BUILD)/src/$(NEUG_SHARED_LIB)" $(PLATFORM_DIR)/
-	@set -e; \
-	extensions=$$(sed -n 's/^BUILD_EXTENSIONS:STRING=//p' "$(ROOT_BUILD)/CMakeCache.txt"); \
-	for extension in $${extensions//;/ }; do \
-		mkdir -p "$(PLATFORM_DIR)/extension/$$extension"; \
-		cp "$(ROOT_BUILD)/extension/$$extension/lib$$extension.neug_extension" \
-			"$(PLATFORM_DIR)/extension/$$extension/"; \
-	done
+	@bash scripts/stage.sh "$(ROOT_BUILD)" "$(PLATFORM_DIR)" "$(NEUG_SHARED_LIB)"
 	@echo "Artifacts staged in $(PLATFORM_DIR):"
 	@ls -lh $(PLATFORM_DIR)/
 

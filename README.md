@@ -88,6 +88,15 @@ make pack NEUG_CORE_DIR=/path/to/neug
 
 `make dev` installs npm dependencies, builds in the core build directory, and
 stages the addon and shared libraries under `build/Release/<platform>/`.
+
+To refresh that directory after rebuilding the core and its extensions, run
+`make stage NEUG_CORE_DIR=/path/to/neug`. It reads the selected extensions
+from the CMake cache and the native extension suffix from the generated
+`build/include/neug/version.h`. For example, a core built for extension ABI 2
+requires `extension/fts/libfts-abi2.neug_extension`. Older cores still use
+untagged filenames. If a required file is missing, rebuild the extension
+against the same core. Renaming a library cannot change its ABI.
+
 `make pack` builds the full core, bundles the shared libraries, and writes the
 platform tarball to the current directory. Package builds use
 `NEUG_PACKAGE_BUILD=ON` and `NEUG_NATIVE_ARCH=OFF`.
